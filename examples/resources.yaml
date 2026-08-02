@@ -1,0 +1,68 @@
+# Sample resource inventory. Mix of covered + uncovered, ages chosen to
+# exercise each policy type. Real inventories are produced by your existing
+# cloud / K8s inventory tooling and fed in here.
+
+resources:
+  # — Namespaces —
+  - id: k8s/ns/exp-0123
+    kind: Namespace
+    age: 5h               # over 4h ttl → delete
+    labels: { lifecycle: ephemeral }
+
+  - id: k8s/ns/exp-0124
+    kind: Namespace
+    age: 30m              # under 4h → no action
+    labels: { lifecycle: ephemeral }
+
+  - id: k8s/ns/permanent-prod
+    kind: Namespace
+    age: 200d
+    labels: { lifecycle: permanent }   # no matching policy → uncovered
+
+  # — Snapshots —
+  - id: aws/rds-snapshot/auto-2025-11-01
+    kind: rds_snapshot
+    age: 60d
+    tags: { automated: "true" }   # > 30d → expire
+
+  - id: aws/rds-snapshot/manual-keep
+    kind: rds_snapshot
+    age: 365d
+    tags: { automated: "false" }  # not matched (selector requires automated=true)
+
+  # — Storage buckets —
+  - id: aws/s3/log-bucket-recent
+    kind: s3_bucket
+    age: 10d
+    tags: { cost_center: cc-observability }
+    storage_class: STANDARD     # too young for any transition
+
+  - id: aws/s3/log-bucket-old-std
+    kind: s3_bucket
+    age: 60d
+    tags: { cost_center: cc-observability }
+    storage_class: STANDARD     # → GLACIER_IR
+
+  - id: aws/s3/log-bucket-old-glacier
+    kind: s3_bucket
+    age: 200d
+    tags: { cost_center: cc-observability }
+    storage_class: GLACIER_IR   # → DEEP_ARCHIVE
+
+  - id: aws/s3/log-bucket-ancient
+    kind: s3_bucket
+    age: 8y
+    tags: { cost_center: cc-observability }
+    storage_class: DEEP_ARCHIVE # → expire (over 7y)
+
+  - id: aws/s3/asset-bucket
+    kind: s3_bucket
+    age: 30d
+    tags: { cost_center: cc-platform }  # wrong tag selector → uncovered
+    storage_class: STANDARD
+
+  # — Misc uncovered —
+  - id: aws/eip/orphan-1
+    kind: aws_eip
+    age: 14d
+    tags: { attached: "false" }    # no policy in this minimal bundle covers EIPs

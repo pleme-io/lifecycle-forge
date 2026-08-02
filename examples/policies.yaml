@@ -1,0 +1,36 @@
+# Minimal policy bundle used by the bundled e2e demo.
+# Run: lifecycle-forge eval --policies examples/policies.yaml --resources examples/resources.yaml
+
+policies:
+  - id: ephemeral_namespace_ttl
+    description: Delete ephemeral namespaces after 4h.
+    target:
+      kind: Namespace
+      label_selector:
+        lifecycle: ephemeral
+    rule:
+      type: ttl
+      max_age: 4h
+
+  - id: snapshot_expiry
+    description: Expire automated snapshots older than 30d.
+    target:
+      kind: rds_snapshot
+      tag_selector:
+        automated: "true"
+    rule:
+      type: expiry
+      max_age: 30d
+
+  - id: log_bucket_lifecycle
+    description: Transition log buckets through IA + Deep Archive.
+    target:
+      kind: s3_bucket
+      tag_selector:
+        cost_center: cc-observability
+    rule:
+      type: storage_lifecycle
+      transitions:
+        - { from: STANDARD,   to: GLACIER_IR,   after: 30d }
+        - { from: GLACIER_IR, to: DEEP_ARCHIVE, after: 180d }
+      expire: 7y

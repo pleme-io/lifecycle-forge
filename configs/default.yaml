@@ -1,0 +1,62 @@
+# lifecycle-forge — reference policy bundle (illustrative).
+#
+# Real org bundles live in a private repo and reference real buckets,
+# real namespaces, real cost-center / tenant selectors. This file shows
+# the *shape* using fictional names.
+
+policies:
+  - id: ephemeral_namespace_ttl
+    description: Delete ephemeral K8s namespaces after 4h.
+    target:
+      kind: Namespace
+      label_selector:
+        lifecycle: ephemeral
+    rule:
+      type: ttl
+      max_age: 4h
+      action: delete
+
+  - id: k8s_test_pod_ttl
+    description: Delete labeled test pods after 1h.
+    target:
+      kind: Pod
+      label_selector:
+        lifecycle: test
+    rule:
+      type: ttl
+      max_age: 1h
+      action: delete
+
+  - id: automated_rds_snapshot_expiry
+    description: Expire automated RDS snapshots older than 30d.
+    target:
+      kind: rds_snapshot
+      tag_selector:
+        automated: "true"
+    rule:
+      type: expiry
+      max_age: 30d
+
+  - id: audit_log_bucket_lifecycle
+    description: Audit-log buckets — IA at 30d, Deep Archive at 180d, expire at 7y.
+    target:
+      kind: s3_bucket
+      tag_selector:
+        cost_center: cc-observability
+    rule:
+      type: storage_lifecycle
+      transitions:
+        - { from: STANDARD,    to: GLACIER_IR,   after: 30d }
+        - { from: GLACIER_IR,  to: DEEP_ARCHIVE, after: 180d }
+      expire: 7y
+
+  - id: orphan_elastic_ip_expiry
+    description: Flag unattached EIPs older than 7d.
+    target:
+      kind: aws_eip
+      tag_selector:
+        attached: "false"
+    rule:
+      type: ttl
+      max_age: 7d
+      action: notify
